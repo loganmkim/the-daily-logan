@@ -137,22 +137,22 @@ CASE A — markets closed: INDEX_DATA begins with "Markets closed for" (e.g., "M
 
 CASE B — data not available: INDEX_DATA reads "Not available today." Write the driver sentence (one sentence: are markets up or down overall today and what is mainly driving it, based on the news articles), then a blank line, then write "Index data not available today." on a single line, then a blank line, then continue with the bullets.
 
-CASE C — data available: INDEX_DATA contains the three index values. Start with a "Markets close" block structured exactly as follows:
+CASE C — data available: INDEX_DATA contains the three index percentages. Start with a "Markets close" block structured exactly as follows:
 
 ONE SENTENCE — are markets up or down overall today and what is mainly driving it. Base this sentence on the news articles; do not invent macro narratives.
 
 Then a blank line.
 
-Then the index lines. Copy the numbers from INDEX_DATA VERBATIM. Apply color coding based on sign:
-- Up (+ percentage): <span style="color: #16a34a;">$X,XXX (+X.X%)</span>
-- Down (- percentage): <span style="color: #dc2626;">$X,XXX (-X.X%)</span>
+Then the index lines. Copy the percentage from INDEX_DATA VERBATIM. Show ONLY the percentage with a + or - sign and one decimal — NO dollar amounts anywhere in these three lines. Keep the "(via <TICKER> ETF)" label exactly as given so the proxy data source is transparent. Apply color coding based on sign:
+- Up (+ percentage): <span style="color: #16a34a;">+X.X%</span>
+- Down (- percentage): <span style="color: #dc2626;">-X.X%</span>
 - Flat (within ±0.05%): no span, plain text
 
 Format the three index lines consecutively with no blank lines between them (they must render as stacked lines in the email):
 
-**S&P 500:** <span style="color: #16a34a;">$5,847 (+0.7%)</span>
-**Nasdaq:** <span style="color: #dc2626;">$18,234 (-1.2%)</span>
-**Russell 2000:** <span style="color: #16a34a;">$2,341 (+0.4%)</span>
+**S&P 500 (via SPY ETF):** <span style="color: #16a34a;">+0.5%</span>
+**Nasdaq (via QQQ ETF):** <span style="color: #16a34a;">+0.6%</span>
+**Russell 2000 (via IWM ETF):** <span style="color: #dc2626;">-0.3%</span>
 
 Then a blank line.
 
@@ -644,131 +644,75 @@ def get_market_closure_reason() -> str | None:
 
 
 def fetch_index_data() -> dict | None:
-    """Fetch latest closes for the S&P 500 (SPX), Nasdaq Composite (IXIC), and
-    Russell 2000 (RUT) via the Twelve Data /quote endpoint. Returns a dict shaped
-    like {"sp500": {...}, "nasdaq": {...}, "russell": {...}, "as_of": "YYYY-MM-DD"}
-    or None on any failure (missing key, HTTP error, API error, parse error).
+    """Fetch daily percentage change for the S&P 500, Nasdaq, and Russell 2000
+    via Alpha Vantage GLOBAL_QUOTE, using the ETF proxies SPY / QQQ / IWM.
+    Returns {"sp500": {...}, "nasdaq": {...}, "russell": {...}, "as_of": "YYYY-MM-DD"}
+    or None on any failure (missing key, HTTP error, rate-limit note, parse error).
 
-    Swap rationale: we moved off Alpha Vantage because its free tier does NOT
-    support direct index symbols — it only returns ETF proxies (SPY/QQQ/IWM),
-    whose dollar values don't match the actual index levels users expect. Twelve
-    Data's free tier supports real index symbols (SPX/IXIC/RUT) on /quote. The
-    old Alpha Vantage implementation is kept commented out below for easy revert.
+    Why ETF proxies + percentage-only: Alpha Vantage's free tier does NOT support
+    direct index symbols (SPX/IXIC/RUT), and the two providers we tried that claim
+    to (Twelve Data, Polygon) both paywall index data on their free tiers. ETFs
+    (SPY/QQQ/IWM) DO work on Alpha Vantage's free tier and track their indices
+    closely in percentage terms. We deliberately drop the dollar close — an ETF
+    price like $742 would confuse readers vs. the ~7,400 S&P 500 level — and emit
+    ONLY the direction + percentage change, labeled "via <TICKER> ETF" downstream
+    so the proxy source is transparent. See _format_index_block / SUMMARIZATION_PROMPT.
     """
-    api_key = os.environ.get("TWELVEDATA_API_KEY")
+    api_key = os.environ.get("ALPHAVANTAGE_API_KEY")
     if not api_key:
-        print("  ! TWELVEDATA_API_KEY not set; skipping index fetch")
+        print("  ! ALPHAVANTAGE_API_KEY not set; skipping index fetch")
         return None
 
-    # Twelve Data index symbols (free tier supports these directly):
-    #   S&P 500 -> SPX, Nasdaq Composite -> IXIC, Russell 2000 -> RUT
-    symbols = [("sp500", "SPX"), ("nasdaq", "IXIC"), ("russell", "RUT")]
+    symbols = [("sp500", "SPY"), ("nasdaq", "QQQ"), ("russell", "IWM")]
     result: dict = {}
     latest_trading_day = ""
     try:
         for i, (key, sym) in enumerate(symbols):
-            # Free tier: 8 credits/request against an 800/day cap, so 3 calls =
-            # 24 credits/run — well within limits. Keep a 1.5s spacer between
-            # calls as a defensive guard against per-second rate limits.
+            # Free-tier limits: 25/day AND 1 req/sec. Space calls out.
             if i > 0:
                 time.sleep(1.5)
-            url = f"https://api.twelvedata.com/quote?symbol={sym}&apikey={api_key}"
-            print(f"  Twelve Data: requesting {sym} ...")
+            url = (
+                "https://www.alphavantage.co/query"
+                f"?function=GLOBAL_QUOTE&symbol={sym}&apikey={api_key}"
+            )
+            print(f"  Alpha Vantage: requesting {sym} ...")
             resp = requests.get(url, timeout=15)
             if resp.status_code != 200:
-                print(f"  ! Twelve Data HTTP {resp.status_code} for {sym}")
+                print(f"  ! Alpha Vantage HTTP {resp.status_code} for {sym}")
                 return None
             data = resp.json()
-            # On error Twelve Data returns {"code": ..., "message": ..., "status": "error"}
-            if isinstance(data, dict) and data.get("status") == "error":
-                print(f"  ! Twelve Data error for {sym}: "
-                      f"{data.get('code')} {data.get('message')}")
+            if "Note" in data or "Information" in data:
+                msg = data.get("Note") or data.get("Information")
+                print(f"  ! Alpha Vantage RATE LIMIT for {sym}: {msg}")
+                return None
+            if "Error Message" in data:
+                print(f"  ! Alpha Vantage error for {sym}: {data['Error Message']}")
+                return None
+            quote = data.get("Global Quote") or {}
+            if not quote:
+                print(f"  ! Alpha Vantage: no Global Quote for {sym}; payload={data}")
                 return None
             try:
-                price_f = float(data["close"])
-                change_pct = round(float(data["percent_change"]), 1)
-                # datetime may be "YYYY-MM-DD" or "YYYY-MM-DD HH:MM:SS"; take the date.
-                trade_date = str(data.get("datetime", "")).split(" ")[0]
+                pct_raw = quote["10. change percent"].rstrip("%").strip()
+                change_pct = round(float(pct_raw), 1)
+                trade_date = quote.get("07. latest trading day", "")
             except (KeyError, TypeError, ValueError) as exc:
-                print(f"  ! Twelve Data: could not parse fields for {sym}: {exc}; payload={data}")
+                print(f"  ! Alpha Vantage: could not parse fields for {sym}: {exc}")
                 return None
             direction = "up" if change_pct > 0.05 else ("down" if change_pct < -0.05 else "flat")
-            result[key] = {"close": round(price_f), "change_pct": change_pct, "direction": direction}
+            # Percentage + direction only — no close price (ETF dollar value would mislead).
+            result[key] = {"change_pct": change_pct, "direction": direction}
             latest_trading_day = trade_date or latest_trading_day
-            print(f"  Twelve Data {sym}: ${round(price_f):,} ({change_pct}%) as of {trade_date}")
+            print(f"  Alpha Vantage {sym}: {change_pct}% ({direction}) as of {trade_date}")
         result["as_of"] = latest_trading_day
-        print(f"  Twelve Data: all indices fetched, as_of={latest_trading_day}")
+        print(f"  Alpha Vantage: all indices fetched, as_of={latest_trading_day}")
         return result
     except requests.RequestException as exc:
-        print(f"  ! Twelve Data request failed: {exc}")
+        print(f"  ! Alpha Vantage request failed: {exc}")
         return None
     except Exception as exc:
-        print(f"  ! Twelve Data fetch failed: {exc}")
+        print(f"  ! Alpha Vantage fetch failed: {exc}")
         return None
-
-
-# --- DEPRECATED: Alpha Vantage implementation (kept for revert) -------------
-# Alpha Vantage's free tier does not support direct index symbols, so this
-# fetched ETF proxies (SPY/QQQ/IWM) whose prices don't match the real index
-# levels. Replaced by the Twelve Data implementation above. To revert: restore
-# this function, re-enable ALPHAVANTAGE_API_KEY in the workflow YAML, and remove
-# the Twelve Data version.
-#
-# def fetch_index_data() -> dict | None:
-#     api_key = os.environ.get("ALPHAVANTAGE_API_KEY")
-#     if not api_key:
-#         print("  ! ALPHAVANTAGE_API_KEY not set; skipping index fetch")
-#         return None
-#
-#     symbols = [("sp500", "SPY"), ("nasdaq", "QQQ"), ("russell", "IWM")]
-#     result: dict = {}
-#     latest_trading_day = ""
-#     try:
-#         for i, (key, sym) in enumerate(symbols):
-#             # Free-tier limits: 25/day AND 1 req/sec. Space calls out.
-#             if i > 0:
-#                 time.sleep(1.5)
-#             url = (
-#                 "https://www.alphavantage.co/query"
-#                 f"?function=GLOBAL_QUOTE&symbol={sym}&apikey={api_key}"
-#             )
-#             resp = requests.get(url, timeout=15)
-#             if resp.status_code != 200:
-#                 print(f"  ! Alpha Vantage HTTP {resp.status_code} for {sym}")
-#                 return None
-#             data = resp.json()
-#             if "Note" in data or "Information" in data:
-#                 msg = data.get("Note") or data.get("Information")
-#                 print(f"  ! Alpha Vantage RATE LIMIT for {sym}: {msg}")
-#                 return None
-#             if "Error Message" in data:
-#                 print(f"  ! Alpha Vantage error for {sym}: {data['Error Message']}")
-#                 return None
-#             quote = data.get("Global Quote") or {}
-#             if not quote:
-#                 print(f"  ! Alpha Vantage: no Global Quote for {sym}; payload={data}")
-#                 return None
-#             try:
-#                 price_f = float(quote["05. price"])
-#                 pct_raw = quote["10. change percent"].rstrip("%").strip()
-#                 change_pct = round(float(pct_raw), 1)
-#                 trade_date = quote.get("07. latest trading day", "")
-#             except (KeyError, TypeError, ValueError) as exc:
-#                 print(f"  ! Alpha Vantage: could not parse fields for {sym}: {exc}")
-#                 return None
-#             direction = "up" if change_pct > 0.05 else ("down" if change_pct < -0.05 else "flat")
-#             result[key] = {"close": round(price_f), "change_pct": change_pct, "direction": direction}
-#             latest_trading_day = trade_date or latest_trading_day
-#             print(f"  Alpha Vantage {sym}: ${round(price_f):,} ({change_pct}%) as of {trade_date}")
-#         result["as_of"] = latest_trading_day
-#         return result
-#     except requests.RequestException as exc:
-#         print(f"  ! Alpha Vantage request failed: {exc}")
-#         return None
-#     except Exception as exc:
-#         print(f"  ! Alpha Vantage fetch failed: {exc}")
-#         return None
-# ---------------------------------------------------------------------------
 
 
 def _format_index_block(index_data: dict | None, closure_reason: str | None = None) -> str:
@@ -777,15 +721,15 @@ def _format_index_block(index_data: dict | None, closure_reason: str | None = No
         return f"INDEX_DATA: {closure_reason}"
     if index_data is None:
         return "INDEX_DATA: Not available today."
-    def _line(label, key):
+    def _line(label, key, ticker):
         d = index_data[key]
         sign = "+" if d["change_pct"] >= 0 else ""
-        return f"{label} close: ${d['close']:,} ({sign}{d['change_pct']}%)"
+        return f"{label} (via {ticker} ETF): {sign}{d['change_pct']}% ({d['direction']})"
     lines = [
-        "INDEX_DATA (use these exact numbers in the Markets close block -- do not modify or interpret):",
-        _line("S&P 500", "sp500"),
-        _line("Nasdaq", "nasdaq"),
-        _line("Russell 2000", "russell"),
+        "INDEX_DATA (use these exact percentages in the Markets close block -- do not modify or interpret; do NOT add dollar values):",
+        _line("S&P 500", "sp500", "SPY"),
+        _line("Nasdaq", "nasdaq", "QQQ"),
+        _line("Russell 2000", "russell", "IWM"),
         f"As of: {index_data['as_of']}",
     ]
     return "\n".join(lines)
@@ -864,10 +808,10 @@ def main() -> int:
         print("\nFetching index data...")
         index_data = fetch_index_data()
         if index_data:
-            for lbl, key in [("S&P 500", "sp500"), ("Nasdaq ", "nasdaq"), ("Russell", "russell")]:
+            for lbl, key, ticker in [("S&P 500", "sp500", "SPY"), ("Nasdaq ", "nasdaq", "QQQ"), ("Russell", "russell", "IWM")]:
                 d = index_data[key]
                 sign = "+" if d["change_pct"] >= 0 else ""
-                print(f"  {lbl}: ${d['close']:,} ({sign}{d['change_pct']}%)")
+                print(f"  {lbl} (via {ticker} ETF): {sign}{d['change_pct']}% ({d['direction']})")
         else:
             print("  Index data not available.")
 
