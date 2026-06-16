@@ -154,6 +154,12 @@ Format the three index lines consecutively with no blank lines between them (the
 **Nasdaq (via QQQ ETF):** <span style="color: #16a34a;">+0.6%</span>
 **Russell 2000 (via IWM ETF):** <span style="color: #dc2626;">-0.3%</span>
 
+After the three index lines, write nothing more about the indices. Do NOT add a separate paragraph interpreting the spread between indices, the rotation signal (e.g., "large-cap tech outperformed small-caps"), or any other index-level analysis. ALL market interpretation belongs in the driver sentence ABOVE the three index lines — keep it there, not after them.
+
+EXCEPTION: If you judge that the spread between indices is genuinely worth flagging beyond what the driver sentence already says, you may add ONE additional sentence — not a paragraph, not multiple sentences — after the three index lines. Add it only if it carries substantive insight not already captured in the driver sentence. When in doubt, skip it.
+
+After that optional one sentence (or after the index lines if you skip it), go immediately to the news bullets — no further Markets close preamble.
+
 Then a blank line.
 
 Then continue with the regular Markets & Macro bullets (What/So what/Watch format). Items affecting public markets, macro, credit, monetary policy, major company moves. Max 6 items.
