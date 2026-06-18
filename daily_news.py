@@ -297,7 +297,10 @@ def diagnose_zero_recent(all_entries: list[dict], recent_by_source: Counter) -> 
 # ---------------------------------------------------------------------------
 
 def _get_gmail_credentials():
-    """Return valid Gmail credentials. Supports both file (local) and env-var (cloud) modes."""
+    """Return valid Gmail credentials. Supports both file (local) and env-var (cloud) modes.
+
+    OAuth flow uses run_local_server (loopback). OOB flow was deprecated by Google in 2025-2026.
+    """
     creds = None
 
     # ── Load token ────────────────────────────────────────────────────────
@@ -374,18 +377,11 @@ def _get_gmail_credentials():
             sys.exit(1)
         flow = InstalledAppFlow.from_client_secrets_file(GMAIL_CREDENTIALS_FILE, GMAIL_SCOPES)
 
-    flow.redirect_uri = "urn:ietf:wg:oauth:2.0:oob"
-    auth_url, _ = flow.authorization_url(prompt="consent")
-    bar = "=" * 72
-    print(f"\n{bar}")
-    print("OAUTH CONSENT REQUIRED -- copy this URL into your Windows browser:\n")
-    print(f"    {auth_url}\n")
-    print("After clicking Allow, Google will show you a CODE on the page.")
-    print("Copy that CODE (not a URL) and paste it back here.")
-    print(f"{bar}\n")
-    code = input("Paste the authorization code here: ").strip()
-    flow.fetch_token(code=code)
-    creds = flow.credentials
+    # Loopback flow: spins up a temporary local web server on a random port,
+    # prints the OAuth URL, and captures the http://localhost:PORT/?code=... redirect
+    # automatically. open_browser=False because auto-launching a browser from WSL2 is
+    # unreliable — the user opens the printed URL manually in their Windows browser.
+    creds = flow.run_local_server(port=0, open_browser=False)
     if not _GMAIL_TOKEN_JSON:
         with open(GMAIL_TOKEN_FILE, "w") as f:
             f.write(creds.to_json())
