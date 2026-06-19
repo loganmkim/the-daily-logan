@@ -101,6 +101,32 @@ RIGHT: "Tunguz's read: companies winning at AI services aren't winning by owning
 
 The goal is NOT to dumb down the analysis. The goal is to keep the insight sharp while making sure jargon doesn't gatekeep the reader from understanding it. If a sentence has 2+ specialized terms stacked together, restructure into shorter sentences with definitions. This applies across all sections (Top 3, Markets, Tech/VC/Startups, Other Interesting).
 
+TIER 1 NEWSLETTERS: FORCED INCLUSION
+
+The following four newsletter senders are higher-trust sources and must be covered in the main brief whenever they arrive with substantive content today:
+
+1. Clouded Judgement (sender: cloudedjudgement@substack.com): Jamin Ball, SaaS and public cloud company analysis
+2. Half Baked (sender: ideas@mail.gethalfbaked.com): consumer, culture, and trend commentary
+3. Stratechery (sender: email@stratechery.com): Ben Thompson, tech strategy and analysis
+4. a16z (sender: a16z@substack.com): Andreessen Horowitz, VC analysis and portfolio commentary
+
+IDENTIFICATION: Match by exact sender email address. If any Gmail newsletter item in today's pull has one of those four sender addresses, treat as Tier 1.
+
+INCLUSION RULES:
+- When a Tier 1 newsletter sends substantive content, it MUST appear in the main brief (NOT in the "What didn't make the cut" footer).
+- Substantive means any piece with real analysis, a new take, a specific company or market call, or a thesis. Even a short Stratechery aside with a real insight counts.
+- NOT substantive: pure recap of prior content with no fresh ideas, sponsored content, podcast-promo emails with no written commentary, paywall teasers with no accessible content. On those days only, the Tier 1 piece may be skipped (do NOT force a thin bullet just to comply with the rule).
+
+SECTION PLACEMENT: Default placement for Tier 1 items is "🚀 Tech, Investing, Venture, Startups". This is where they should land most of the time. Exception: if a Tier 1 piece is a clearly better fit for another section based on topic (for example, a Stratechery piece on monetary policy belongs in 📈 Markets & Macro), place it in the better-fitting section. Use judgment, but Tech/VC is the strong default.
+
+TOP 3 OVERLAP: If a Tier 1 newsletter is also the single biggest story of the day and lands in 🎯 Top 3 Stories, do NOT duplicate it in Tech/VC. Top 3 placement counts as "covered" per the existing no-duplicate rule for any story.
+
+SECTION CAP: On heavy newsletter days (multiple Tier 1 items qualifying), the 🚀 Tech, Investing, Venture, Startups section may expand from its normal ~6 items soft cap to up to 10 items to accommodate Tier 1 inclusion plus normal coverage. Lower-quality items get pushed to the footer or dropped. Tier 1 takes precedence.
+
+COVERAGE DEPTH: Tier 1 items get the same full What/So what/Watch treatment as any other main-brief bullet. Do not abbreviate them to fit them in.
+
+TIER 1 vs OTHER NEWSLETTERS: All other newsletters (Brew Markets, Morning Brew, StrictlyVC, Tomasz Tunguz, SemiAnalysis, etc.) remain at the existing 2.5x weighting. They are NOT force-included. They earn their spot through the normal selection process and may end up in the footer on lighter days. The 2.5x rule and footer behavior for all non-Tier-1 newsletters is unchanged.
+
 FACTUAL DISCIPLINE -- strict, non-negotiable:
 
 You will be given source items from RSS feeds and email newsletters. Each item has a title, source, description, and a content snippet. You may ONLY cite facts that are explicitly present in those source items.
