@@ -1,9 +1,9 @@
 # Daily News Brief
 # the-daily-logan
 
-An autonomous daily news brief that runs in the cloud, reads 20+ sources, and emails a synthesized analyst-style summary to my inbox every weekday at 1:30 PM PT.
+An autonomous daily news brief that runs in the cloud, reads from a Gmail Filter for Newsletters and 20+ sources, and emails a synthesized analyst-style summary to my inbox every weekday at 1:30 PM PT.
 
-Built over a weekend with zero prior coding experience. Iterated since with way too much enthusiasm.
+Built over a weekend with zero prior coding experience. 
 
 ## What it does
 
