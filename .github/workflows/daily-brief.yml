@@ -6,8 +6,10 @@ name: Daily News Brief
 # The run shifts one hour earlier in Pacific winter time.
 # To target 1:30 PM PST in winter, change cron to '30 21 * * *' from Nov–Mar.
 on:
-  schedule:
-    - cron: '30 20 * * *'
+  # Automatic daily runs are disabled so this workflow does not consume
+  # Anthropic API tokens on a schedule. Uncomment to restore the cron.
+  # schedule:
+  #   - cron: '30 20 * * *'
   workflow_dispatch:
 
 jobs:
